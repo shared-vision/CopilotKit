@@ -1,0 +1,30 @@
+# Security scan: code (Opengrep), secrets (Gitleaks), dependencies/IaC (Trivy), workflows (zizmor).
+# Managed centrally in shared-vision/security-pipelines; findings at https://devsecops.adzen.ai/
+# A new secret in a PR fails the "security / scan" check. Do not edit per repo: change the
+# shared workflow instead.
+name: Security scan
+
+on:
+  pull_request:
+    branches: [master, main, prod] # PRs into the default branch, and stg -> prod
+  push:
+    branches: [master, main, prod]
+  schedule:
+    - cron: "16 3 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # A newer push to the same PR cancels its older scan; branch pushes and the weekly run never
+  # cancel each other.
+  group: security-scan-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  security:
+    uses: shared-vision/security-pipelines/.github/workflows/security-scan.yml@main
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
